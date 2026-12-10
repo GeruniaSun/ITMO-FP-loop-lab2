@@ -17,9 +17,7 @@ where
 import Prelude hiding (filter, foldl, foldr, map)
 import qualified Prelude as P
 
-data Set a
-    = Tip
-    | Bin !Int a !(Set a) !(Set a)
+data Set a = Tip | Bin Int a (Set a) (Set a)
 
 empty :: Set a
 empty = Tip
