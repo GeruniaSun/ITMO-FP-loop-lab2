@@ -8,23 +8,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: haskell-actions/setup@v2
         with:
           enable-stack: true
           stack-version: latest
 
-      - name: Set up HLint
-        uses: haskell-actions/hlint-setup@v2
-        with:
-          version: "3.6.1"
-
       - name: Lint Haskell files
-        uses: haskell-actions/hlint-run@v2
-        with:
-          path: '["src/", "test/"]'
-          fail-on: warning
+        run: stack exec --package hlint-3.6.1 -- hlint src test
 
       - name: Check formatting
         uses: haskell-actions/run-fourmolu@v12
