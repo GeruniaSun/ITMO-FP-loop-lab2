@@ -12,6 +12,7 @@ module Data.AVLSet (
     toList,
     fromList,
     union,
+    isBalanced,
 )
 where
 
@@ -81,6 +82,14 @@ union (Bin _ value leftA rightA) right =
     let (leftB, _, rightB) = splitMember value right
      in link (leftA `union` leftB) value (rightA `union` rightB)
 
+isBalanced :: Set a -> Bool
+isBalanced Tip = True
+isBalanced (Bin treeHeight _ left right) =
+    P.abs (height left - height right) <= 1
+        && treeHeight == 1 + max (height left) (height right)
+        && isBalanced left
+        && isBalanced right
+
 foldlSet :: (b -> a -> b) -> b -> Set a -> b
 foldlSet _ initial Tip = initial
 foldlSet combine initial (Bin _ value left right) =
@@ -122,18 +131,13 @@ extractMin (Bin _ value left right) =
         Just (minimumValue, rest) -> Just (minimumValue, balance value rest right)
 
 link :: Set a -> a -> Set a -> Set a
-link left value right
+link left@(Bin _ leftValue leftLeft leftRight) value right
     | height left > height right + 1 =
-        case left of
-            Bin _ leftValue leftLeft leftRight ->
-                balance leftValue leftLeft (link leftRight value right)
-            Tip -> node value left right
+        balance leftValue leftLeft (link leftRight value right)
+link left value right@(Bin _ rightValue rightLeft rightRight)
     | height right > height left + 1 =
-        case right of
-            Bin _ rightValue rightLeft rightRight ->
-                balance rightValue (link left value rightLeft) rightRight
-            Tip -> node value left right
-    | otherwise = node value left right
+        balance rightValue (link left value rightLeft) rightRight
+link left value right = node value left right
 
 balance :: a -> Set a -> Set a -> Set a
 balance value left right

@@ -50,6 +50,10 @@ main = hspec $ do
             AVL.toList (AVL.union left right) `shouldBe` [1, 2, 3]
             compare left right `shouldBe` LT
 
+        it "reports whether a set is balanced" $ do
+            AVL.isBalanced AVL.empty `shouldBe` True
+            AVL.isBalanced (AVL.fromList ([1 .. 100] :: [Int])) `shouldBe` True
+
     describe "Data.AVLSet properties" $ do
         prop "satisfies the left identity law" $ \(values :: [Int]) ->
             mempty <> AVL.fromList values == AVL.fromList values
@@ -88,3 +92,12 @@ main = hspec $ do
                 expectedUnion = Set.union expectedLeft expectedRight
              in AVL.toList actualUnion == Set.toList expectedUnion
                     && compare left right == compare expectedLeft expectedRight
+
+        prop "remains balanced after random insertions and deletions" $
+            \(operations :: [(Bool, Int)]) ->
+                let applyOperation values (shouldInsert, value) =
+                        if shouldInsert
+                            then AVL.insert value values
+                            else AVL.delete value values
+                    intermediateSets = scanl applyOperation AVL.empty operations
+                 in all AVL.isBalanced intermediateSets
