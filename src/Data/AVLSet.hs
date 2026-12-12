@@ -9,7 +9,8 @@ module Data.AVLSet (
     map,
     foldl,
     foldr,
-    toAscList,
+    toList,
+    fromList,
     union,
 )
 where
@@ -67,8 +68,11 @@ foldl = foldlSet
 foldr :: (a -> b -> b) -> b -> Set a -> b
 foldr = foldrSet
 
-toAscList :: Set a -> [a]
-toAscList = foldrSet (:) []
+toList :: Set a -> [a]
+toList = foldrSet (:) []
+
+fromList :: (Ord a) => [a] -> Set a
+fromList = foldr insert empty
 
 union :: (Ord a) => Set a -> Set a -> Set a
 union Tip right = right
