@@ -30,7 +30,7 @@ singleton value = node value Tip Tip
 member :: (Ord a) => a -> Set a -> Bool
 member _ Tip = False
 member value (Bin _ current left right) =
-    case P.compare value current of
+    case compare value current of
         LT -> member value left
         EQ -> True
         GT -> member value right
@@ -38,7 +38,7 @@ member value (Bin _ current left right) =
 insert :: (Ord a) => a -> Set a -> Set a
 insert value Tip = singleton value
 insert value tree@(Bin _ current left right) =
-    case P.compare value current of
+    case compare value current of
         LT -> balance current (insert value left) right
         EQ -> tree
         GT -> balance current left (insert value right)
@@ -46,7 +46,7 @@ insert value tree@(Bin _ current left right) =
 delete :: (Ord a) => a -> Set a -> Set a
 delete _ Tip = Tip
 delete value (Bin _ current left right) =
-    case P.compare value current of
+    case compare value current of
         LT -> balance current (delete value left) right
         EQ -> merge left right
         GT -> balance current left (delete value right)
@@ -79,13 +79,13 @@ union :: (Ord a) => Set a -> Set a -> Set a
 union Tip right = right
 union left Tip = left
 union (Bin _ value leftA rightA) right =
-    let (leftB, _, rightB) = splitMember value right
+    let (leftB, rightB) = split value right
      in link (leftA `union` leftB) value (rightA `union` rightB)
 
 isBalanced :: Set a -> Bool
 isBalanced Tip = True
 isBalanced (Bin treeHeight _ left right) =
-    P.abs (height left - height right) <= 1
+    abs (height left - height right) <= 1
         && treeHeight == 1 + max (height left) (height right)
         && isBalanced left
         && isBalanced right
@@ -102,17 +102,17 @@ foldrSet _ initial Tip = initial
 foldrSet combine initial (Bin _ value left right) =
     foldrSet combine (combine value (foldrSet combine initial right)) left
 
-splitMember :: (Ord a) => a -> Set a -> (Set a, Bool, Set a)
-splitMember _ Tip = (Tip, False, Tip)
-splitMember target (Bin _ value left right) =
-    case P.compare target value of
+split :: (Ord a) => a -> Set a -> (Set a, Set a)
+split _ Tip = (Tip, Tip)
+split target (Bin _ value left right) =
+    case compare target value of
         LT ->
-            let (smaller, found, middle) = splitMember target left
-             in (smaller, found, link middle value right)
-        EQ -> (left, True, right)
+            let (smaller, middle) = split target left
+             in (smaller, link middle value right)
+        EQ -> (left, right)
         GT ->
-            let (middle, found, larger) = splitMember target right
-             in (link left value middle, found, larger)
+            let (middle, larger) = split target right
+             in (link left value middle, larger)
 
 merge :: Set a -> Set a -> Set a
 merge Tip right = right
@@ -141,34 +141,26 @@ link left value right = node value left right
 
 balance :: a -> Set a -> Set a -> Set a
 balance value left right
-    | height left > height right + 1 =
-        case left of
-            Bin _ leftValue leftLeft leftRight
-                | height leftLeft >= height leftRight ->
-                    node leftValue leftLeft (node value leftRight right)
-                | otherwise ->
-                    case leftRight of
-                        Bin _ middleValue middleLeft middleRight ->
-                            node
-                                middleValue
-                                (node leftValue leftLeft middleLeft)
-                                (node value middleRight right)
-                        Tip -> node leftValue leftLeft (node value leftRight right)
-            Tip -> node value left right
-    | height right > height left + 1 =
-        case right of
-            Bin _ rightValue rightLeft rightRight
-                | height rightRight >= height rightLeft ->
-                    node rightValue (node value left rightLeft) rightRight
-                | otherwise ->
-                    case rightLeft of
-                        Bin _ middleValue middleLeft middleRight ->
-                            node
-                                middleValue
-                                (node value left middleLeft)
-                                (node rightValue middleRight rightRight)
-                        Tip -> node rightValue (node value left rightLeft) rightRight
-            Tip -> node value left right
+    | height left > height right + 1
+    , Bin _ leftValue leftLeft leftRight <- left
+    , height leftLeft >= height leftRight =
+        node leftValue leftLeft (node value leftRight right)
+    | height left > height right + 1
+    , Bin _ leftValue leftLeft (Bin _ middleValue middleLeft middleRight) <- left =
+        node
+            middleValue
+            (node leftValue leftLeft middleLeft)
+            (node value middleRight right)
+    | height right > height left + 1
+    , Bin _ rightValue rightLeft rightRight <- right
+    , height rightRight >= height rightLeft =
+        node rightValue (node value left rightLeft) rightRight
+    | height right > height left + 1
+    , Bin _ rightValue (Bin _ middleValue middleLeft middleRight) rightRight <- right =
+        node
+            middleValue
+            (node value left middleLeft)
+            (node rightValue middleRight rightRight)
     | otherwise = node value left right
 
 node :: a -> Set a -> Set a -> Set a
@@ -204,7 +196,7 @@ compareCursors left right =
         (Nothing, Just _) -> LT
         (Just _, Nothing) -> GT
         (Just (leftValue, leftRest), Just (rightValue, rightRest)) ->
-            case P.compare leftValue rightValue of
+            case compare leftValue rightValue of
                 EQ -> compareCursors leftRest rightRest
                 ordering -> ordering
 
