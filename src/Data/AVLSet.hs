@@ -72,7 +72,7 @@ toList :: Set a -> [a]
 toList = foldrSet (:) []
 
 fromList :: (Ord a) => [a] -> Set a
-fromList = foldr insert empty
+fromList = P.foldr insert empty
 
 union :: (Ord a) => Set a -> Set a -> Set a
 union Tip right = right
