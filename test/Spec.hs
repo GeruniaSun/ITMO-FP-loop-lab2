@@ -1,4 +1,5 @@
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -Wno-orphans #-}
 
 module Main (main) where
 
@@ -7,6 +8,14 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (Arbitrary (..))
+
+instance (Ord a, Arbitrary a) => Arbitrary (AVL.Set a) where
+    arbitrary = AVL.fromList <$> arbitrary
+    shrink values = AVL.fromList <$> shrink (AVL.toList values)
+
+instance (Show a) => Show (AVL.Set a) where
+    show = show . AVL.toList
 
 main :: IO ()
 main = hspec $ do
@@ -55,49 +64,47 @@ main = hspec $ do
             AVL.isBalanced (AVL.fromList ([1 .. 100] :: [Int])) `shouldBe` True
 
     describe "Data.AVLSet properties" $ do
-        prop "satisfies the left identity law" $ \(values :: [Int]) ->
-            mempty <> AVL.fromList values == AVL.fromList values
+        prop "satisfies the left identity law" $ \(values :: AVL.Set Int) ->
+            mempty <> values == values
 
-        prop "satisfies the right identity law" $ \(values :: [Int]) ->
-            AVL.fromList values <> mempty == AVL.fromList values
+        prop "satisfies the right identity law" $ \(values :: AVL.Set Int) ->
+            values <> mempty == values
 
-        prop "satisfies associativity" $ \(first :: [Int]) (second :: [Int]) (third :: [Int]) ->
-            (AVL.fromList first <> AVL.fromList second) <> AVL.fromList third
-                == AVL.fromList first <> (AVL.fromList second <> AVL.fromList third)
+        prop "satisfies associativity" $
+            \(first :: AVL.Set Int) (second :: AVL.Set Int) (third :: AVL.Set Int) ->
+                (first <> second) <> third == first <> (second <> third)
 
-        prop "insert and delete agree with Data.Set" $ \(values :: [Int]) (value :: Int) ->
-            let actual = AVL.fromList values
-                expected = Set.fromList values
-                inserted = AVL.insert value actual
-                referenceInserted = Set.insert value expected
-                deleted = AVL.delete value inserted
-                referenceDeleted = Set.delete value referenceInserted
-             in AVL.toList inserted == Set.toList referenceInserted
-                    && AVL.toList deleted == Set.toList referenceDeleted
+        prop "insert and delete agree with Data.Set" $
+            \(actual :: AVL.Set Int) (value :: Int) ->
+                let expected = Set.fromList (AVL.toList actual)
+                    inserted = AVL.insert value actual
+                    referenceInserted = Set.insert value expected
+                    deleted = AVL.delete value inserted
+                    referenceDeleted = Set.delete value referenceInserted
+                 in AVL.toList inserted == Set.toList referenceInserted
+                        && AVL.toList deleted == Set.toList referenceDeleted
 
-        prop "filter and map agree with Data.Set" $ \(values :: [Int]) ->
-            let actual = AVL.fromList values
-                expected = Set.fromList values
+        prop "filter and map agree with Data.Set" $ \(actual :: AVL.Set Int) ->
+            let expected = Set.fromList (AVL.toList actual)
              in AVL.toList (AVL.filter even actual)
                     == Set.toList (Set.filter even expected)
                     && AVL.toList (AVL.map (`mod` 5) actual)
                         == Set.toList (Set.map (`mod` 5) expected)
 
-        prop "union and ordering agree with Data.Set" $ \(leftValues :: [Int]) (rightValues :: [Int]) ->
-            let left = AVL.fromList leftValues
-                right = AVL.fromList rightValues
-                expectedLeft = Set.fromList leftValues
-                expectedRight = Set.fromList rightValues
-                actualUnion = AVL.union left right
-                expectedUnion = Set.union expectedLeft expectedRight
-             in AVL.toList actualUnion == Set.toList expectedUnion
-                    && compare left right == compare expectedLeft expectedRight
+        prop "union and ordering agree with Data.Set" $
+            \(left :: AVL.Set Int) (right :: AVL.Set Int) ->
+                let expectedLeft = Set.fromList (AVL.toList left)
+                    expectedRight = Set.fromList (AVL.toList right)
+                    actualUnion = AVL.union left right
+                    expectedUnion = Set.union expectedLeft expectedRight
+                 in AVL.toList actualUnion == Set.toList expectedUnion
+                        && compare left right == compare expectedLeft expectedRight
 
         prop "remains balanced after random insertions and deletions" $
-            \(operations :: [(Bool, Int)]) ->
+            \(initial :: AVL.Set Int) (operations :: [(Bool, Int)]) ->
                 let applyOperation values (shouldInsert, value) =
                         if shouldInsert
                             then AVL.insert value values
                             else AVL.delete value values
-                    intermediateSets = scanl applyOperation AVL.empty operations
+                    intermediateSets = scanl applyOperation initial operations
                  in all AVL.isBalanced intermediateSets
